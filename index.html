@@ -2487,7 +2487,7 @@ function renderSettings(){
       <button class="btn danger" id="wipe">全データを削除</button>
       <div class="status" id="wst"></div>
     </div>
-    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.27.2</div>
+    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.27.3</div>
   `;
   makeAccordion();
   document.querySelectorAll("#app [data-tp]").forEach(b => b.onclick = () => {
@@ -2804,12 +2804,9 @@ function openForm(existing){
       <button type="button" class="btn sec" id="addVenue">＋ 会場を追加</button>
       <label>出演者</label><div id="artists"></div>
       <button type="button" class="btn sec" id="addArtist" style="margin-top:8px">＋ 出演者を追加</button>
-      <button type="button" class="btn sec" id="artBulkBtn" aria-expanded="false" style="margin-top:8px">＋ まとめて追加</button>
-      <div id="artBulk" hidden>
       <div class="cw"><textarea id="artIn" aria-label="まとめて追加" style="min-height:72px;margin-top:8px" placeholder="名前を「、」「,」「/」や改行で区切って入力"></textarea><button type="button" class="cx" data-clr="artIn" aria-label="クリア">×</button></div>
-      <button type="button" class="btn sec" id="artApply">入力欄に追加</button>
+      <button type="button" class="btn sec" id="artApply">＋ まとめて追加</button>
       <div class="status" id="stApply"></div>
-      </div>
       <div class="mrow"><button type="button" class="btn sec" id="modeSort">並び替え</button><button type="button" class="btn sec" id="modeDel">削除</button></div>
       <button type="button" class="btn sec" id="sortArtist">読み順に並べ替える</button>
       <div class="status" id="stSort"></div>
@@ -2852,7 +2849,6 @@ function openForm(existing){
     artistRows(sortNames(cur));
     sst.className = "status ok"; sst.textContent = "記号→数字→英字→日本語の順に並べ替えました。";
   };
-  $("#artBulkBtn").onclick = () => { const b = $("#artBulk"), open = b.hidden; b.hidden = !open; $("#artBulkBtn").setAttribute("aria-expanded", String(open)); if(open){ const t = $("#artIn"); if(t) t.focus({preventScroll: true}); } }; /* まとめて追加の入力欄は、ボタンを押すと表示 */
   $("#artApply").onclick = async () => {
     const sa = $("#stApply"), add = $("#artIn").value.split(/[、,，\n\/／]/).map(x => x.trim()).filter(Boolean);
     if(!add.length){ sa.className = "status err"; sa.textContent = "出演者を入力してください。"; return; }
