@@ -316,6 +316,12 @@ button.line{width:100%;text-align:left;cursor:pointer}
 .jp-pin b{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;border:2px solid #fff;background:var(--pc,#000);color:#fff;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 0 2px rgba(0,0,0,.55);box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .jp-pin.on b{transform:scale(1.25);box-shadow:0 0 0 3px rgba(0,0,0,.55),0 1px 4px rgba(0,0,0,.35)}
 .jp-pin.many b{width:40px;height:40px}
+.jp-pin.ico .pinbox{display:block;position:relative;width:36px;height:36px}
+.jp-pin.ico .lic{display:block;position:static;width:100%;height:100%;fill:var(--pc);stroke:#fff;stroke-width:1.6;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.jp-pin.ico .lic circle{fill:#fff;stroke:none}.jp-pin.ico.num .lic circle{display:none}
+.jp-pin.ico b{position:absolute;left:50%;top:23%;transform:translateX(-50%);width:auto;height:auto;border:0;border-radius:0;background:none;box-shadow:none;font-size:11px;line-height:1}
+.jp-pin.ico.on .pinbox{transform:scale(1.25);transform-origin:50% 100%}.jp-pin.ico.on b{transform:translateX(-50%);box-shadow:none}
+.mapmode{display:flex;gap:8px;margin:0 0 8px}.mapmode button{flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px}.mapmode button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .leaflet-control-attribution{padding:1px 6px;font-size:10px;line-height:1.5;background:rgba(255,255,255,.8);color:#333}
 .leaflet-control-attribution a{color:#1f5fbf;text-decoration:none}
 .cal-day{margin:14px 0 8px;font-size:12px;font-weight:400;color:var(--sub)}
@@ -2479,7 +2485,7 @@ let calSpanNow = ""; /* カレンダーから開いた詳細の◀▶が、た�
 /* 月のカレンダー。日付ごとにジャンル色の点を、イベントの数だけ(最大3つ、4件以上は+件数)出す。日付を押すと、その日のイベントを下に全件並べる */
 let calY = null, calM = 0, calSel = "", calFsig = "";
 const calKey = (y, m, d) => y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
-const calSpanRows = k => listRows().filter(l => k.startsWith("map:") ? k.slice(4).split("\t").includes(normPref(l.pref)) : String(l.date || "").startsWith(k)); /* "map:都道府県"は地図から開いたとき */ /* 詳細の◀▶で、選んだ日(日付を外しているときはその月)のイベントだけを、一覧の並び順でたどる */
+const calSpanRows = k => listRows().filter(l => k.startsWith("mapv:") ? venueKeysOf(l).some(v => k.slice(5).split("\t").includes(v)) : k.startsWith("map:") ? k.slice(4).split("\t").includes(normPref(l.pref)) : String(l.date || "").startsWith(k)); /* "map:都道府県"・"mapv:会場"は地図から開いたとき。それ以外は、詳細の◀▶で、選んだ日(日付を外しているときはその月)のイベントだけを、一覧の並び順でたどる */
 function calCardHtml(l){
   const p = dateParts(l.date);
   return `<div class="stub old" role="button" tabindex="0" data-g="${esc(genreOf(l))}" data-id="${esc(l.id)}">
@@ -2570,7 +2576,7 @@ function fillCal(rows){
 const PREF_LL = [[43.06,141.35],[40.82,140.74],[39.70,141.15],[38.27,140.87],[39.72,140.10],[38.24,140.36],[37.75,140.47],[36.34,140.45],[36.57,139.88],[36.39,139.06],[35.86,139.65],[35.61,140.12],[35.69,139.69],[35.45,139.64],[37.90,139.02],[36.70,137.21],[36.59,136.63],[36.07,136.22],[35.66,138.57],[36.65,138.18],[35.39,136.72],[34.98,138.38],[35.18,136.91],[34.73,136.51],[35.00,135.87],[35.02,135.76],[34.69,135.52],[34.69,135.18],[34.69,135.83],[34.23,135.17],[35.50,134.24],[35.47,133.05],[34.66,133.93],[34.40,132.46],[34.19,131.47],[34.07,134.56],[34.34,134.04],[33.84,132.77],[33.56,133.53],[33.61,130.42],[33.25,130.30],[32.74,129.87],[32.79,130.74],[33.24,131.61],[31.91,131.42],[31.56,130.56],[26.21,127.68]];
 const JP_BOUNDS = [[30.8,129.0],[45.6,146.0]]; /* 最初に収める範囲(沖縄は丸がある場合に含める) */
 const LEAFLET_JS = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js";
-let mapSel = [], mapEl = null, jpMap = null, mapLayer = null, mapCounts = new Map(), mapGens = new Map(), mapRowsNow = [], leafletP = null, mapShown = 80, mapSig = "";
+let mapSel = [], mapEl = null, jpMap = null, mapLayer = null, mapCounts = new Map(), mapGens = new Map(), mapRowsNow = [], leafletP = null, mapShown = 80, mapSig = "", mapMode = "pref", mapVCounts = new Map(), mapPos = new Map();
 /* 選んだピンは複数にできる(mapSelは、選んだ都道府県名か会場名の並び)。まとまったピンを押すと、その中の全部をまとめて選ぶ・外す */
 /* 地図に見えている範囲だけを、表示と件数の対象にする。見えている都道府県(会場)の組み合わせが変わったら、一覧を作り直す */
 let mapVis = null, mapVisSig = "", mapVisT = 0;
@@ -2595,10 +2601,17 @@ const loadLeaflet = () => window.L ? Promise.resolve() : (leafletP || (leafletP 
   s.onload = () => window.L ? ok() : ng(); s.onerror = ng; document.head.appendChild(s);
 }).catch(e => { leafletP = null; throw e; })));
 /* 画面上で丸が重なる近さのものは、1つにまとめる(数字は合計)。重なりがなくなるまで繰り返す。拡大・縮小のたびに作り直す */
+const venueKeysOf = l => [...new Set(venuesOf(l).map(v => vmKey(wfix(v.venue))).filter(Boolean))];
+/* 会場の位置は、会場マスタに登録した緯度・経度 */
+const venuePos = key => { const i = venueInfo(key); return i && i.lat !== null ? [i.lat, i.lng] : null; };
+function mapItems(){
+  if(mapMode !== "venue") return PREFS.map((p, i) => ({key: p, n: mapCounts.get(p) || 0, ll: PREF_LL[i], gs: mapGens.get(p)})).filter(x => x.n);
+  const out = []; mapVCounts.forEach((n, k) => { const ll = mapPos.get(k); if(ll) out.push({key: k, n, ll, gs: mapGens.get(k)}); }); return out;
+}
 function clusterMarks(){
   const z = jpMap.getZoom(), size = g => g.prefs.length > 1 ? 40 : 32;
   const gs = [];
-  PREFS.forEach((p, i) => { const n = mapCounts.get(p); if(!n || !inView(PREF_LL[i])) return; const pt = jpMap.project(PREF_LL[i], z); gs.push({x: pt.x, y: pt.y, n, prefs: [p], lls: [PREF_LL[i]]}); });
+  mapItems().filter(it => inView(it.ll)).forEach(it => { const pt = jpMap.project(it.ll, z); gs.push({x: pt.x, y: pt.y, n: it.n, prefs: [it.key], lls: [it.ll], gens: new Set(it.gs || [])}); });
   for(;;){
     let a = -1, b = -1, best = 0;
     for(let i = 0; i < gs.length; i++) for(let j = i + 1; j < gs.length; j++){
@@ -2607,7 +2620,7 @@ function clusterMarks(){
     }
     if(a < 0) return gs;
     const g = gs[a], h = gs[b], n = g.n + h.n; /* いちばん重なっている2つから順にまとめる。位置は件数の多いほうに寄せる */
-    gs[a] = {x: (g.x * g.n + h.x * h.n) / n, y: (g.y * g.n + h.y * h.n) / n, n, prefs: g.prefs.concat(h.prefs), lls: g.lls.concat(h.lls)};
+    gs[a] = {x: (g.x * g.n + h.x * h.n) / n, y: (g.y * g.n + h.y * h.n) / n, n, prefs: g.prefs.concat(h.prefs), lls: g.lls.concat(h.lls), gens: new Set([...g.gens, ...h.gens])};
     gs.splice(b, 1);
   }
 }
@@ -2615,14 +2628,16 @@ function drawMarks(){
   if(!jpMap) return;
   mapLayer.clearLayers();
   const groups = clusterMarks();
-  mapVisSync(PREFS.filter((p, i) => mapCounts.get(p) && inView(PREF_LL[i])));
+  mapVisSync(mapItems().filter(it => inView(it.ll)).map(it => it.key));
   groups.forEach(g => {
-    const many = g.prefs.length > 1, d = many ? 40 : 32, on = g.prefs.some(p => mapSel.includes(p)), label = `${g.prefs.join("・")} ${g.n}件`;
-    const gens = new Set(g.prefs.flatMap(p => [...(mapGens.get(p) || [])])), color = gens.size === 1 ? gColor([...gens][0]) : "#000"; /* ジャンルが1つならそのジャンルの色、複数が重なるときは黒 */
-    const icon = L.divIcon({className: "jp-pin" + (many ? " many" : "") + (on ? " on" : ""), iconSize: [d, d], iconAnchor: [d / 2, d / 2], html: `<b style="--pc:${color}">${g.n}</b>`});
+    const many = g.prefs.length > 1, ico = mapMode === "venue" && !many, d = ico ? 36 : many ? 40 : 32, on = g.prefs.some(p => mapSel.includes(p)), label = `${g.prefs.join("・")} ${g.n}件`;
+    const color = g.gens.size === 1 ? gColor([...g.gens][0]) : "#000"; /* ジャンルが1つならそのジャンルの色、複数が重なるときは黒 */
+    /* 会場のアイコンは、1件のときだけ数字を出さない。都道府県の丸は、1件でも数字を出す。地図はピンの外側の位置をtransformで決めるので、拡大は内側にかける */
+    const html = ico ? `<span class="pinbox" style="--pc:${color}">${LIC_V}${g.n > 1 ? `<b>${g.n}</b>` : ""}</span>` : `<b style="--pc:${color}">${g.n}</b>`;
+    const icon = L.divIcon({className: "jp-pin" + (ico ? " ico" + (g.n > 1 ? " num" : "") : "") + (many ? " many" : "") + (on ? " on" : ""), iconSize: [d, d], iconAnchor: [d / 2, ico ? d : d / 2], html});
     const ll = many ? jpMap.unproject([g.x, g.y], jpMap.getZoom()) : g.lls[0];
     L.marker(ll, {icon, title: label, alt: label, zIndexOffset: on ? 1000 : 0, riseOnHover: true}).on("click", () => {
-      mapToggle(g.prefs); /* まとめた丸も、その中の都道府県のイベントを表示する(拡大は、地図の操作で) */
+      mapToggle(g.prefs); /* まとめた丸も、その中のイベントを表示する(拡大は、地図の操作で) */
     }).addTo(mapLayer);
   });
 }
@@ -2655,24 +2670,33 @@ function fillMap(rows){
   bulkVisible = rows.map(l => l.id);
   if(!loaded){ box.innerHTML = `<div class="empty">読み込み中…</div>`; return; }
   const counts = new Map(); let noPref = 0;
-  const gens = new Map();
-  rows.forEach(l => { const p = normPref(l.pref); if(p){ counts.set(p, (counts.get(p) || 0) + 1); if(!gens.has(p)) gens.set(p, new Set()); gens.get(p).add(genreOf(l)); } else noPref++; });
+  const vcounts = new Map(), pgen = new Map(), vgen = new Map(), pos = new Map(), addG = (m, k, g) => { if(!m.has(k)) m.set(k, new Set()); m.get(k).add(g); };
+  let noPos = 0;
+  rows.forEach(l => {
+    const g = genreOf(l), p = normPref(l.pref), ks = venueKeysOf(l);
+    if(p){ counts.set(p, (counts.get(p) || 0) + 1); addG(pgen, p, g); } else noPref++;
+    ks.forEach(k => { vcounts.set(k, (vcounts.get(k) || 0) + 1); addG(vgen, k, g); if(!pos.has(k)) pos.set(k, venuePos(k)); });
+    if(!ks.some(k => pos.get(k))) noPos++;
+  });
   /* スワイプで見せる隣の画面の下準備では、地図の本体と選択の状態に触らない */
-  const sel = mapSel.filter(k => counts.has(k));
-  if(!GH.busy){ mapSel = sel; mapCounts = counts; mapGens = gens; mapRowsNow = rows; }
-  const evs = rows.filter(l => (!mapVis || mapVis.has(normPref(l.pref))) && (!sel.length || sel.includes(normPref(l.pref))));
-  const sig = [sel.join("\t"), sortAsc, evs.length, evs.length ? evs[0].id : ""].join("|");
+  const vmode = mapMode === "venue", sel = mapSel.filter(k => (vmode ? vcounts : counts).has(k));
+  if(!GH.busy){ mapSel = sel; mapCounts = counts; mapVCounts = vcounts; mapPos = pos; mapGens = vmode ? vgen : pgen; mapRowsNow = rows; }
+  const inSel = (l, set) => vmode ? venueKeysOf(l).some(k => set.has(k)) : set.has(normPref(l.pref));
+  const evs = rows.filter(l => (!mapVis || inSel(l, mapVis)) && (!sel.length || inSel(l, new Set(sel))));
+  const sig = [mapMode, sel.join("\t"), sortAsc, evs.length, evs.length ? evs[0].id : ""].join("|");
   if(!GH.busy && sig !== mapSig){ mapSig = sig; mapShown = 80; }
   if(!("IntersectionObserver" in window)) mapShown = evs.length;
-  box.innerHTML = `<div class="jp-slot jp-map"></div>
-    ${noPref ? `<div class="hint" style="text-align:center;margin-top:8px">都道府県が未設定のイベント(${noPref}件)は、地図に表示されません。</div>` : ""}
-    <div class="cal-day">${(a => a ? esc(a) + " " : "")(mapAreaLabel(sel, false))}${evs.length}件</div>
+  box.innerHTML = `<div class="mapmode" role="group" aria-label="地図の表示"><button type="button" data-mm="pref" class="${vmode ? "" : "on"}" aria-pressed="${!vmode}">都道府県</button><button type="button" data-mm="venue" class="${vmode ? "on" : ""}" aria-pressed="${vmode}">会場</button></div><div class="jp-slot jp-map"></div>
+    ${vmode && noPos ? `<div class="hint" style="text-align:center;margin-top:8px">位置が分からない会場のイベント(${noPos}件)は、地図に表示されません。会場マスタで登録できます。</div>` : ""}
+    ${!vmode && noPref ? `<div class="hint" style="text-align:center;margin-top:8px">都道府県が未設定のイベント(${noPref}件)は、地図に表示されません。</div>` : ""}
+    <div class="cal-day">${(a => a ? esc(a) + " " : "")(mapAreaLabel(sel, vmode))}${evs.length}件</div>
     <div id="mapList">${evs.length ? evs.slice(0, mapShown).map(calCardHtml).join("") : `<div class="empty" style="padding:24px 12px">${lives.length ? "該当するイベントがありません" : "まだイベントがありません。<br>下の＋から、最初のイベントを追加しましょう"}</div>`}</div>
     <div id="mapMore" style="height:1px"></div>`;
   if(GH.busy) return;
+  box.querySelectorAll("[data-mm]").forEach(b => b.onclick = () => { if(mapMode === b.dataset.mm) return; mapMode = b.dataset.mm; mapSel = []; mapVis = null; mapVisSig = ""; fillMap(mapRowsNow); });
   showMap(box.querySelector(".jp-slot"));
   const list = $("#mapList");
-  const bind = () => list.querySelectorAll(".stub:not([data-b])").forEach(el => { el.dataset.b = "1"; const open = () => openDetail(el.dataset.id, null, mapSel.length ? "map:" + mapSel.join("\t") : ""); el.onclick = open; el.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); open(); } }; });
+  const bind = () => list.querySelectorAll(".stub:not([data-b])").forEach(el => { el.dataset.b = "1"; const open = () => openDetail(el.dataset.id, null, mapSel.length ? (vmode ? "mapv:" : "map:") + mapSel.join("\t") : ""); el.onclick = open; el.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); open(); } }; });
   bind();
   const watch = () => {
     if(moreObs){ moreObs.disconnect(); moreObs = null; }
@@ -3005,7 +3029,7 @@ function renderSettings(){
       <button class="btn danger" id="wipe">全データを削除</button>
       <div class="status" id="wst"></div>
     </div>
-    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.46.0</div>
+    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.47.0</div>
   `;
   makeAccordion();
   document.querySelectorAll("#app [data-tp]").forEach(b => b.onclick = () => {
