@@ -313,8 +313,8 @@ button.line{width:100%;text-align:left;cursor:pointer}
 .leaflet-control-zoom a.leaflet-disabled{opacity:.35}
 .jp-map{position:relative;z-index:0;isolation:isolate;height:min(380px,56vh);min-height:260px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;font:inherit}
 .jp-msg{display:flex;align-items:center;justify-content:center;height:100%;padding:16px;text-align:center;font-size:12px;color:var(--sub)}
-.jp-pin b{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;border:2px solid var(--surface);background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-.jp-pin.on b{background:var(--g-music);color:#fff}
+.jp-pin b{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;border:2px solid #fff;background:var(--pc,#000);color:#fff;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 0 2px rgba(0,0,0,.55);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.jp-pin.on b{transform:scale(1.25);box-shadow:0 0 0 3px rgba(0,0,0,.55),0 1px 4px rgba(0,0,0,.35)}
 .jp-pin.many b{width:40px;height:40px}
 .leaflet-control-attribution{padding:1px 6px;font-size:10px;line-height:1.5;background:rgba(255,255,255,.8);color:#333}
 .leaflet-control-attribution a{color:#1f5fbf;text-decoration:none}
@@ -908,7 +908,7 @@ function bindAliasCard(rerender){
 /* 会場名の一覧は、登録済みのイベントから作る。同じ会場名は都道府県が違っても1つ。改名の紐付けがある名前は、
    「紐付けを適用する」の切り替えに関係なく、常に1つの会場(現在の名前)にまとめる */
 const VM_LS = "livelog_venues_v1";
-let venueMaster = {}, vmOpen = "", vmDraft = null, vmOnlyNone = false, vmPick = null, vmPickOn = false;
+let venueMaster = {}, vmOpen = "", vmDraft = null, vmOnlyNone = false, vmPick = null, vmPickOn = false, vmPref = "", vmQ = "";
 const vmNum = v => v === "" || v === null || v === undefined || !isFinite(+v) ? null : +v;
 const vmClean = list => { const o = {}; (Array.isArray(list) ? list : []).forEach(v => { if(!v) return; const name = wfix(String(v.name || "").trim()), addr = String(v.addr || "").trim(); let lat = vmNum(v.lat), lng = vmNum(v.lng); if(lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180) lat = lng = null; if(name && (addr || lat !== null)) o[name] = {addr, lat, lng}; }); return o; };
 const venueList = () => Object.keys(venueMaster).map(name => ({name, ...venueMaster[name]}));
@@ -957,7 +957,10 @@ function vmEditHtml(info, d){
 }
 function venueCardHtml(){
   const rows = vmRows(), done = rows.filter(r => vmState(venueInfo(r.name))[1] === "ok").length;
-  const shown = rows.filter(r => !vmOnlyNone || r.name === vmOpen || vmState(venueInfo(r.name))[1] !== "ok");
+  const q = vmQ.trim().toLowerCase(), prefsIn = PREFS.filter(p => rows.some(r => r.prefs.has(p)));
+  if(vmPref && !prefsIn.includes(vmPref)) vmPref = "";
+  const filtered = !!(vmPref || q);
+  const shown = rows.filter(r => (!vmOnlyNone || r.name === vmOpen || vmState(venueInfo(r.name))[1] !== "ok") && (!vmPref || r.prefs.has(vmPref)) && (!q || [r.name, ...r.old].some(x => x.toLowerCase().includes(q))));
   const row = r => {
     const info = venueInfo(r.name), [label, cls] = vmState(info), open = r.name === vmOpen;
     const sub = [[...r.prefs.keys()].join("・"), r.old.size ? "旧名: " + [...r.old].join("、") : ""].filter(Boolean).join(" ／ ");
@@ -967,9 +970,13 @@ function venueCardHtml(){
   return `<div class="card">
     <h2>会場マスタ</h2>
     <div class="hint">会場ごとの住所と緯度・経度を登録します。会場名は登録済みのイベントから表示します。改名の紐付けがある会場は、1つにまとめます。</div>
+    <div style="display:flex;gap:8px;margin:10px 0 0">
+      <div style="flex:none;width:42%"><label for="vmPref" style="margin-top:0">都道府県</label><select id="vmPref" style="display:block;width:100%;height:46px;margin-top:4px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit"><option value="">すべて</option>${prefsIn.map(p => `<option value="${esc(p)}"${p === vmPref ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></div>
+      <div style="flex:1;min-width:0"><label for="vmQ" style="margin-top:0">会場</label><div class="cw"><input id="vmQ" type="search" placeholder="会場名で絞り込み" autocomplete="off" value="${esc(vmQ)}"></div></div>
+    </div>
     <label style="display:flex;align-items:center;gap:8px;margin:10px 0 6px;font-size:15px;color:var(--ink)"><input type="checkbox" id="vmNone" style="width:22px;height:22px;flex:none;margin:0"${vmOnlyNone ? " checked" : ""}><span>未登録だけ表示</span></label>
-    <div class="hint" style="margin:0 0 4px">登録済み ${done} ／ 全${rows.length}会場</div>
-    <div class="vmlist">${shown.length ? shown.map(row).join("") : `<div class="hint">${rows.length ? "未登録の会場はありません。" : "会場の入ったイベントがありません。"}</div>`}</div>
+    <div class="hint" style="margin:0 0 4px">登録済み ${done} ／ 全${rows.length}会場${filtered || vmOnlyNone ? ` ／ 表示 ${shown.length}会場` : ""}</div>
+    <div class="vmlist">${shown.length ? shown.map(row).join("") : `<div class="hint">${!rows.length ? "会場の入ったイベントがありません。" : filtered ? "該当する会場はありません。" : "未登録の会場はありません。"}</div>`}</div>
   </div>`;
 }
 /* 位置を指定する地図。最初の中心は、入力中の位置 → その会場の都道府県 → 日本全体 */
@@ -1003,6 +1010,11 @@ function bindVenueCard(rerender){
   /* 開閉や保存で作り直しても、押した行が画面の同じ位置に残るようにする */
   const keep = (name, fn) => { const find = () => [...document.querySelectorAll("#app .vmrow")].find(x => x.dataset.vm === name); const a = find(), top = a ? a.getBoundingClientRect().top : null; fn(); rerender(); queueMicrotask(() => { const b = find(); if(b && top !== null) SC.scrollBy(0, b.getBoundingClientRect().top - top); }); }; /* 画面名(設定)は描画の直後に足されるので、足されたあとに位置を合わせる */
   const msg = (cls, text) => { const s = $("#vmSt"); if(s){ s.className = "status " + cls; s.textContent = text; } };
+  $("#vmPref").onchange = e => { vmPref = e.target.value; vmOpen = ""; vmDraft = null; vmPickOn = false; rerender(); };
+  { let t = 0; const q = $("#vmQ"); /* 入力のたびに一覧を作り直す。変換中は待ち、作り直したあとも入力欄の続きから打てるようにする */
+    q.oninput = e => { vmQ = q.value; if(e.isComposing) return; clearTimeout(t); t = setTimeout(go, 300); };
+    q.addEventListener("compositionend", () => { vmQ = q.value; clearTimeout(t); t = setTimeout(go, 300); });
+    function go(){ vmOpen = ""; vmDraft = null; vmPickOn = false; rerender(); const n = $("#vmQ"); if(n){ n.focus(); const l = n.value.length; try { n.setSelectionRange(l, l); } catch(e){} } } }
   $("#vmNone").onchange = e => { vmOnlyNone = e.target.checked; vmOpen = ""; vmDraft = null; vmPickOn = false; rerender(); };
   /* 設定の大項目と同じ対応: 画面は作り直さず、開閉だけを切り替えて、1回だけスクロールする(作り直してから位置を何度も直すと、iPhoneでずれた) */
   document.querySelectorAll("#app .vmrow").forEach(b => b.onclick = () => {
@@ -2558,7 +2570,7 @@ function fillCal(rows){
 const PREF_LL = [[43.06,141.35],[40.82,140.74],[39.70,141.15],[38.27,140.87],[39.72,140.10],[38.24,140.36],[37.75,140.47],[36.34,140.45],[36.57,139.88],[36.39,139.06],[35.86,139.65],[35.61,140.12],[35.69,139.69],[35.45,139.64],[37.90,139.02],[36.70,137.21],[36.59,136.63],[36.07,136.22],[35.66,138.57],[36.65,138.18],[35.39,136.72],[34.98,138.38],[35.18,136.91],[34.73,136.51],[35.00,135.87],[35.02,135.76],[34.69,135.52],[34.69,135.18],[34.69,135.83],[34.23,135.17],[35.50,134.24],[35.47,133.05],[34.66,133.93],[34.40,132.46],[34.19,131.47],[34.07,134.56],[34.34,134.04],[33.84,132.77],[33.56,133.53],[33.61,130.42],[33.25,130.30],[32.74,129.87],[32.79,130.74],[33.24,131.61],[31.91,131.42],[31.56,130.56],[26.21,127.68]];
 const JP_BOUNDS = [[30.8,129.0],[45.6,146.0]]; /* 最初に収める範囲(沖縄は丸がある場合に含める) */
 const LEAFLET_JS = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js";
-let mapSel = [], mapEl = null, jpMap = null, mapLayer = null, mapCounts = new Map(), mapRowsNow = [], leafletP = null, mapShown = 80, mapSig = "";
+let mapSel = [], mapEl = null, jpMap = null, mapLayer = null, mapCounts = new Map(), mapGens = new Map(), mapRowsNow = [], leafletP = null, mapShown = 80, mapSig = "";
 /* 選んだピンは複数にできる(mapSelは、選んだ都道府県名か会場名の並び)。まとまったピンを押すと、その中の全部をまとめて選ぶ・外す */
 /* 地図に見えている範囲だけを、表示と件数の対象にする。見えている都道府県(会場)の組み合わせが変わったら、一覧を作り直す */
 let mapVis = null, mapVisSig = "", mapVisT = 0;
@@ -2606,7 +2618,8 @@ function drawMarks(){
   mapVisSync(PREFS.filter((p, i) => mapCounts.get(p) && inView(PREF_LL[i])));
   groups.forEach(g => {
     const many = g.prefs.length > 1, d = many ? 40 : 32, on = g.prefs.some(p => mapSel.includes(p)), label = `${g.prefs.join("・")} ${g.n}件`;
-    const icon = L.divIcon({className: "jp-pin" + (many ? " many" : "") + (on ? " on" : ""), iconSize: [d, d], iconAnchor: [d / 2, d / 2], html: `<b>${g.n}</b>`});
+    const gens = new Set(g.prefs.flatMap(p => [...(mapGens.get(p) || [])])), color = gens.size === 1 ? gColor([...gens][0]) : "#000"; /* ジャンルが1つならそのジャンルの色、複数が重なるときは黒 */
+    const icon = L.divIcon({className: "jp-pin" + (many ? " many" : "") + (on ? " on" : ""), iconSize: [d, d], iconAnchor: [d / 2, d / 2], html: `<b style="--pc:${color}">${g.n}</b>`});
     const ll = many ? jpMap.unproject([g.x, g.y], jpMap.getZoom()) : g.lls[0];
     L.marker(ll, {icon, title: label, alt: label, zIndexOffset: on ? 1000 : 0, riseOnHover: true}).on("click", () => {
       mapToggle(g.prefs); /* まとめた丸も、その中の都道府県のイベントを表示する(拡大は、地図の操作で) */
@@ -2642,10 +2655,11 @@ function fillMap(rows){
   bulkVisible = rows.map(l => l.id);
   if(!loaded){ box.innerHTML = `<div class="empty">読み込み中…</div>`; return; }
   const counts = new Map(); let noPref = 0;
-  rows.forEach(l => { const p = normPref(l.pref); if(p) counts.set(p, (counts.get(p) || 0) + 1); else noPref++; });
+  const gens = new Map();
+  rows.forEach(l => { const p = normPref(l.pref); if(p){ counts.set(p, (counts.get(p) || 0) + 1); if(!gens.has(p)) gens.set(p, new Set()); gens.get(p).add(genreOf(l)); } else noPref++; });
   /* スワイプで見せる隣の画面の下準備では、地図の本体と選択の状態に触らない */
   const sel = mapSel.filter(k => counts.has(k));
-  if(!GH.busy){ mapSel = sel; mapCounts = counts; mapRowsNow = rows; }
+  if(!GH.busy){ mapSel = sel; mapCounts = counts; mapGens = gens; mapRowsNow = rows; }
   const evs = rows.filter(l => (!mapVis || mapVis.has(normPref(l.pref))) && (!sel.length || sel.includes(normPref(l.pref))));
   const sig = [sel.join("\t"), sortAsc, evs.length, evs.length ? evs[0].id : ""].join("|");
   if(!GH.busy && sig !== mapSig){ mapSig = sig; mapShown = 80; }
@@ -2991,7 +3005,7 @@ function renderSettings(){
       <button class="btn danger" id="wipe">全データを削除</button>
       <div class="status" id="wst"></div>
     </div>
-    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.45.1</div>
+    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.46.0</div>
   `;
   makeAccordion();
   document.querySelectorAll("#app [data-tp]").forEach(b => b.onclick = () => {
