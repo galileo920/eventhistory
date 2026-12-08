@@ -318,6 +318,7 @@ button.line{width:100%;text-align:left;cursor:pointer}
 .jp-pin.many b{width:34px;height:34px}
 .jp-pin.ico .pinbox{display:block;position:relative;width:36px;height:36px}
 .jp-pin.ico .lic{display:block;position:static;width:100%;height:100%;fill:var(--pc);stroke:#fff;stroke-width:1.6;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.jp-pin.ico .lic{overflow:visible}.jp-pin.ico .lic .ring{display:none}.jp-pin.ico.on .lic .ring{display:inline;fill:none;stroke:rgba(0,0,0,.55);stroke-width:5.6}
 .jp-pin.ico .lic circle{fill:#fff;stroke:none}.jp-pin.ico.num .lic circle{display:none}
 .jp-pin.ico b{position:absolute;left:50%;top:23%;transform:translateX(-50%);width:auto;height:auto;border:0;border-radius:0;background:none;box-shadow:none;font-size:11px;line-height:1}
 .jp-pin.ico.on .pinbox{transform:scale(1.25);transform-origin:50% 100%}.jp-pin.ico.on b{transform:translateX(-50%);box-shadow:none}
@@ -2635,6 +2636,8 @@ function clusterMarks(){
     gs.splice(b, 1);
   }
 }
+/* 地図の会場ピン。ピンと同じ形の線を下に重ねておき、選んだときだけ出して、グレーで囲む */
+const LIC_PIN = LIC_V.replace(/<path d="([^"]+)"\/>/, '<path class="ring" d="$1"/><path d="$1"/>');
 function drawMarks(){
   if(!jpMap) return;
   if(mapTouch.size){ mapDirty = true; return; } /* 指が触れている間はピンを作り直さず、離したあとに行う */
@@ -2646,7 +2649,7 @@ function drawMarks(){
     const many = g.prefs.length > 1, ico = mapMode === "venue" && !many, d = ico ? 36 : many ? 34 : 26, on = g.prefs.some(p => mapSel.includes(p)), label = `${g.prefs.join("・")} ${g.n}件`;
     const color = g.gens.size === 1 ? gColor([...g.gens][0]) : "#000"; /* ジャンルが1つならそのジャンルの色、複数が重なるときは黒 */
     /* 会場のアイコンは、1件のときだけ数字を出さない。都道府県の丸は、1件でも数字を出す。地図はピンの外側の位置をtransformで決めるので、拡大は内側にかける */
-    const html = ico ? `<span class="pinbox" style="--pc:${color}">${LIC_V}${g.n > 1 ? `<b>${g.n}</b>` : ""}</span>` : `<b style="--pc:${color}">${g.n}</b>`;
+    const html = ico ? `<span class="pinbox" style="--pc:${color}">${LIC_PIN}${g.n > 1 ? `<b>${g.n}</b>` : ""}</span>` : `<b style="--pc:${color}">${g.n}</b>`;
     const icon = L.divIcon({className: "jp-pin" + (ico ? " ico" + (g.n > 1 ? " num" : "") : "") + (many ? " many" : "") + (on ? " on" : ""), iconSize: [d, d], iconAnchor: [d / 2, ico ? d : d / 2], html});
     const ll = many ? jpMap.unproject([g.x, g.y], jpMap.getZoom()) : g.lls[0];
     L.marker(ll, {icon, title: label, alt: label, zIndexOffset: on ? 1000 : 0, riseOnHover: true}).on("click", () => {
@@ -3054,7 +3057,7 @@ function renderSettings(){
       <button class="btn danger" id="wipe">全データを削除</button>
       <div class="status" id="wst"></div>
     </div>
-    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.47.3</div>
+    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.47.4</div>
   `;
   makeAccordion();
   document.querySelectorAll("#app [data-tp]").forEach(b => b.onclick = () => {
