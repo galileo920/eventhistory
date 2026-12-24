@@ -315,10 +315,19 @@ button.line{width:100%;text-align:left;cursor:pointer}
 .jp-msg{display:flex;align-items:center;justify-content:center;height:100%;padding:16px;text-align:center;font-size:12px;color:var(--sub)}
 /* 会場表示のピン。色はジャンルの数だけ均等に分ける */
 .jp-pin{--pc:#000}
-.jp-pin .dot{display:block;position:relative;width:100%;height:100%}
-.jp-pin .pie{position:absolute;inset:0;border-radius:50%;background:var(--pc);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
-.jp-pin b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#15171f;font-size:12px;font-weight:700;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
+.jp-pin .dot,.jp-pin .pinbox{display:block;position:relative}
+.jp-pin .dot{width:100%;height:100%}
+.jp-pin .pinbox{width:42px;height:42px}
+.jp-pin .pie{position:absolute;border-radius:50%;background:var(--pc)}
+.jp-pin b{position:absolute;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;background:#fff;color:#15171f;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;border-radius:50%;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
+.jp-pin .dot .pie{inset:0;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.jp-pin .dot b{top:50%;width:22px;height:22px;font-size:12px}
+.jp-pin .lic{display:block;width:100%;height:100%;overflow:visible;fill:#fff;stroke:#8a8f9c;stroke-width:.7;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.jp-pin .lic circle{display:none}.jp-pin .lic .ring{display:none}
+.jp-pin .pinbox .pie{left:10.5px;top:6.1px;width:21px;height:21px}
+.jp-pin .pinbox b{top:16.6px;width:14px;height:14px;font-size:10px}
 .jp-pin.on .dot{transform:scale(1.25)}.jp-pin.on .dot .pie{box-shadow:0 0 0 3px rgba(0,0,0,.55),0 1px 4px rgba(0,0,0,.35)}
+.jp-pin.on .pinbox{transform:scale(1.25);transform-origin:50% 87.5%}.jp-pin.on .lic .ring{display:inline;fill:none;stroke:rgba(0,0,0,.55);stroke-width:4.6}
 /* 都道府県表示の地図(SVG)。色は明暗のテーマに関係なく、一般的な地図の配色にする */
 .jp-map.pm-map{background:#aadaf2}
 .pm-map svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -2660,6 +2669,8 @@ function clusterMarks(){
     gs.splice(b, 1);
   }
 }
+/* 地図の会場ピン。ピンと同じ形の線を下に重ねておき、選んだときだけ出して、グレーで囲む */
+const LIC_PIN = LIC_V.replace(/<path d="([^"]+)"\/>/, '<path class="ring" d="$1"/><path d="$1"/>');
 /* ピンの色。複数のジャンルは、ジャンルの並び順に時計回りで均等に分ける */
 const pinPie = gens => { const a = [...gens].sort((x, y) => GENRES.indexOf(x) - GENRES.indexOf(y)); return a.length < 2 ? gColor(a[0]) : `conic-gradient(${a.map((g, i) => `${gColor(g)} ${i * 100 / a.length}% ${(i + 1) * 100 / a.length}%`).join(",")})`; };
 function drawMarks(){
@@ -2670,11 +2681,11 @@ function drawMarks(){
   const groups = clusterMarks();
   mapVisSync(mapItems().filter(it => inView(it.ll)).map(it => it.key));
   groups.forEach(g => {
-    const many = g.prefs.length > 1, d = mapMode === "venue" || many ? 34 : 26, on = g.prefs.some(p => mapSel.includes(p)), label = `${g.prefs.join("・")} ${g.n}件`;
+    const many = g.prefs.length > 1, ico = mapMode === "venue" && !many, d = ico ? 42 : many ? 34 : 26, on = g.prefs.some(p => mapSel.includes(p)), label = `${g.prefs.join("・")} ${g.n}件`;
     const color = pinPie(g.gens);
-    /* 1件でも数字を出す。縁の太さをそろえるため、中央の白い円は固定し、長い数字は縁に重ねる */
-    const html = `<span class="dot" style="--pc:${color}"><i class="pie"></i><b>${g.n}</b></span>`;
-    const icon = L.divIcon({className: "jp-pin" + (many ? " many" : "") + (on ? " on" : ""), iconSize: [d, d], iconAnchor: [d / 2, d / 2], html});
+    /* 1件でも数字を出す。縁の太さをそろえるため、中央の白い円は固定し、長い数字は縁に重ねる。地図はピンの外側の位置をtransformで決めるので、拡大は内側にかける */
+    const html = ico ? `<span class="pinbox" style="--pc:${color}">${LIC_PIN}<i class="pie"></i><b>${g.n}</b></span>` : `<span class="dot" style="--pc:${color}"><i class="pie"></i><b>${g.n}</b></span>`;
+    const icon = L.divIcon({className: "jp-pin" + (ico ? " ico num" : "") + (many ? " many" : "") + (on ? " on" : ""), iconSize: [d, d], iconAnchor: [d / 2, ico ? d * 0.875 : d / 2], html});
     const ll = many ? jpMap.unproject([g.x, g.y], jpMap.getZoom()) : g.lls[0];
     L.marker(ll, {icon, title: label, alt: label, zIndexOffset: on ? 1000 : 0, riseOnHover: true}).on("click", () => {
       mapToggle(g.prefs); /* まとめた丸も、その中のイベントを表示する(拡大は、地図の操作で) */
@@ -3181,7 +3192,7 @@ function renderSettings(){
       <button class="btn danger" id="wipe">全データを削除</button>
       <div class="status" id="wst"></div>
     </div>
-    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.52.0</div>
+    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.53.0</div>
   `;
   makeAccordion();
   document.querySelectorAll("#app [data-tp]").forEach(b => b.onclick = () => {
