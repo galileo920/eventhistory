@@ -2798,7 +2798,7 @@ function showMap(slot){
   loadLeaflet().then(() => {
     if(jpMap || !mapEl.isConnected) return;
     mapEl.innerHTML = "";
-    jpMap = L.map(mapEl, {zoomControl: false, zoomSnap: 0.25, minZoom: 3, maxZoom: 18, maxBounds: [[18,115],[52,156]], maxBoundsViscosity: 0.8});
+    jpMap = L.map(mapEl, {zoomControl: false, zoomSnap: 0.25, minZoom: 3, maxZoom: 21, maxBounds: [[18,115],[52,156]], maxBoundsViscosity: 0.8});
     const home = () => { const b = L.latLngBounds(JP_BOUNDS); if(mapCounts.get("沖縄県")) b.extend(PREF_LL[46]); jpMap.fitBounds(b, {padding: [18, 18]}); };
     home();
     /* ボタンは都道府県の地図と同じ見た目・位置 */
@@ -2807,7 +2807,7 @@ function showMap(slot){
     mapEl.querySelectorAll("[data-z]").forEach(x => x.onclick = () => { if(x.dataset.z === "all") home(); else if(x.dataset.z === "in") jpMap.zoomIn(1); else jpMap.zoomOut(1); });
     mapEl.querySelector(".pm-clear").onclick = () => { mapSel = []; fillMap(mapRowsNow); };
     jpMap.attributionControl.setPrefix(false);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(jpMap);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(jpMap);
     mapLayer = L.layerGroup().addTo(jpMap);
     jpMap.on("moveend", drawMarks); /* 拡大・縮小のあとにも届く。ピンのまとめ直しは、地図の動きが落ち着いてから */
     drawMarks();
@@ -3201,7 +3201,7 @@ function renderSettings(){
       <button class="btn danger" id="wipe">全データを削除</button>
       <div class="status" id="wst"></div>
     </div>
-    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.53.3</div>
+    <div class="hint" style="text-align:center">イベント件数: ${loaded ? lives.length : "読み込み中"} ／ Ver:1.53.4</div>
   `;
   makeAccordion();
   document.querySelectorAll("#app [data-tp]").forEach(b => b.onclick = () => {
